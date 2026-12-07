@@ -28,6 +28,10 @@ Bij het maken van deze module kun je de Feynman lectures on Physics erg goed geb
 Eerst roepen we de juiste pakketten van Python aan en bepalen we de waardes van de constanten van onze simulatie.
 <!-- #endregion -->
 
+```python
+print("Hello, World!")
+```
+
 ```python tags=["NB3_init"]
 import numpy as np
 import matplotlib.pyplot as plt
@@ -221,10 +225,21 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```
 
 ```python tags=["NB3_tempfun"]
-def temperature(particles) -> float:
+# omrekenfactoren van simulatie-eenheden naar SI (uit NB2)
+M_FACTOR = 4.8e-26             # kg
+V_FACTOR = 410                 # m/s
+L_FACTOR = 1e-9                # m
+T_FACTOR = L_FACTOR / V_FACTOR # s (~2.4e-12 s)
+E_FACTOR = M_FACTOR * V_FACTOR**2   # J
+
+def temperature(particles, k=1.380649e-23, f=2) -> float:
     temp = 0.0 
     ### YOUR CODE HERE ###
+    gem_E = sum(p.kin_energy for p in particles) / len(particles)   # sim-eenheden
+    temp = gem_E * E_FACTOR / (k * f / 2)                           # in kelvin
     return temp
+
+
 ```
 
 <!-- #region tags=[] -->
@@ -236,8 +251,6 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 <!-- #endregion -->
 
 ```python tags=["NB3_check_const_temp"]
-# ruimte voor uitwerking
-
 particles = []
 temperatures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
@@ -247,12 +260,16 @@ for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
     ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
+
+times_ps = times * DT * T_FACTOR * 1e12     # tijdstap -> seconden -> picoseconden
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time (ps)')
+plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
+plt.plot(times_ps, temperatures, 'k.')
 plt.show()
 ```
 
@@ -337,6 +354,8 @@ Maak nu een simulatie waarin je de druk als functie van de tijd toont gedurende 
 
 Je zal zien dat deze grafiek niet een mooie vlakke vorm zal hebben.
 Wat zou je als verklaring hiervoor geven?
+
+De deeltjes raken niet constant de muren
 ```
 
 
@@ -348,11 +367,15 @@ pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 ### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure 
+    
 
 plt.figure()
 plt.xlabel('Time [step]')
 plt.ylabel('Pressure [a.u.]')
-
 plt.plot(times, pressures, '-r')
 
 plt.show()
@@ -377,6 +400,23 @@ Zet je initiële waarden weer terug.
 
 ```python tags=[]
 ### YOUR CODE HERE ###
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure 
+    
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
 
 ```
 
@@ -426,6 +466,24 @@ times = np.linspace(1, N_steps, N_steps)
 create_particles(particles)
 
 ### YOUR CODE HERE ###
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure 
+    
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
+
 
 ```
 
@@ -438,6 +496,17 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 
 ```{solution} ex-druktemp-7
 ### YOUR CODE HERE ###
+De simulatie is 2D, dus de druk is een kracht per lengte (N/m) en geen kracht per oppervlak (N/m²).
+P_2D = F/l, eenheid = kg/s²
+
+Voorfactor druk = m/t² = 4,8*10^-26 / (2,4*10^-12)^2 = 8*10^-3 N/m
+P_sim = m*N/A * <v²>/2 = 0,5 * 0,4 = 0,2 (sim-eenheden)
+P_2D = 0,2 * 8*10^-3 = 1,6*10^-3 N/m
+
+Dit is niet te vergelijken met 10 bar = 10^6 Pa (N/m²).
+Om een 3D-druk te krijgen moet je delen door de diepte van het volume.
+De diepte van een molecuul is ongeveer 1,6 nm.
+P_3D = 1,6*10^-3 / 1,6*10^-9 = 10^6 Pa = 10 bar
 ```
 
 
@@ -450,6 +519,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 
 ```{solution} ex-druktemp-8
 ### YOUR CODE HERE ###
+De grafiek neemt exponentieel af en dat klopt ook want het gewicht van de druk neemt exponentieel af met de tijd.
 ```
 
 
@@ -480,6 +550,23 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 
 ```python
 ### YOUR CODE HERE ###
+particles = []
+N_steps = 3000
+pressures = np.zeros(N_steps, dtype=float)
+
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+# theorie: P = m*N/A * <v^2>/2
+m = particles[0].m
+A = BOX_SIZE_0**2
+v2 = np.mean([np.dot(p.v, p.v) for p in particles])
+P_theorie = m * N / A * v2 / 2
+
+print("P simulatie:", np.mean(pressures))
+print("P theorie:  ", P_theorie)
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -491,10 +578,31 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 ```
 
 
-```{solution} ex-druktemp9b
-Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
-```
+3D: een kubus met ribbe l, volume V = l³, wandoppervlak A = l²
+
+Een deeltje dat botst met een wand loodrecht op de x-as:
+Δp = 2*m*v_x
+Tijd tussen twee botsingen met dezelfde wand: Δt = 2l/v_x
+
+P = F/A = Δp/(A*Δt) = 2*m*v_x / (l² * 2l/v_x) = m*v_x² / l³ = m*v_x²/V
+
+Sommeren over alle N deeltjes:
+P = m/V * som(v_x,i²) = m*N/V * v_x²
+
+Het gas heeft geen voorkeursrichting, dus v_x² = v_y² = v_z²
+v² = v_x² + v_y² + v_z² = 3*v_x², dus v_x² = 1/3 * v²
+
+P = m*N/V * v²/3
+P*V = N*m*v²/3 = 2/3 * N * (1/2*m*v²)
+
+Temperatuur met f = 3: 1/2*m*v² = 3/2 * k_B * T
+P*V = 2/3 * N * 3/2 * k_B * T = N*k_B*T
+
+Dit is de ideale gaswet P*V = N*k_B*T (= n*R*T met R = N_A*k_B).
+Relatie tussen macroscopisch en microscopisch model:
+k_B*T = 1/3 * m*v²  (3D)
+De temperatuur is dus een maat voor de gemiddelde kinetische energie per deeltje: E_kin = 3/2 * k_B * T.
+De constante van Boltzmann k_B (en R = N_A*k_B) verbindt de macroscopische grootheden P, V en T met de microscopische grootheden m, v en N.
 
 
 ```{exercise}
@@ -514,12 +622,9 @@ Je ziet dat de druk een statistisch bepaalde grootheid is die met de tijd variee
 - Schat hieruit de statistische variatie in de druk bij een volume met $10^{23}$ deeltjes.
 
 
-```python
-
-```
 
 ```python
-### YOUR CODE HERE ###
+
 ```
 
 ```python
